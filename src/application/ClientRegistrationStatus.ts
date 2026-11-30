@@ -42,6 +42,8 @@ import {
   inspectClientRegistrationCommand,
   managedClientLauncher,
   transientClientLauncherPaths,
+  invokingPackageRunner,
+  setupClientRegistrationCommand,
   transientLauncherRemediation,
   type ClientRegistrationCommandFacts,
   type ClientRegistrationCommandIdentity,
@@ -202,6 +204,15 @@ export const readClientRegistrationInspections = async (
       options.environment ?? process.env,
       options.platform,
     ) !== undefined;
+  const environment = options.environment ?? process.env;
+  const preferredPackageRunner =
+    invokingPackageRunner(environment, options.platform) === "npx"
+      ? setupClientRegistrationCommand(
+          currentCommandPath,
+          environment,
+          options.platform,
+        )
+      : [];
   for (const client of await resolveSupportedClients(
     home,
     options.platform,
@@ -628,6 +639,11 @@ export const readClientRegistrationInspections = async (
             client: effectiveClient,
             commandFacts,
             preferManaged,
+            preferredPackageRunner:
+              preferredPackageRunner.length === command.length &&
+              preferredPackageRunner.every(
+                (part, index) => command[index] === part,
+              ),
           });
       const observeProbeSetting =
         qwenReadOnly ||
@@ -817,11 +833,13 @@ const registrationAligned = ({
   client,
   commandFacts,
   preferManaged,
+  preferredPackageRunner,
 }: {
   readonly registration: ClientRegistration;
   readonly client: SetupClient;
   readonly commandFacts: ClientRegistrationCommandFacts;
   readonly preferManaged: boolean;
+  readonly preferredPackageRunner: boolean;
 }): "aligned" | "stale" | "unknown" => {
   const { identity } = commandFacts;
   if (identity === "unknown") return "unknown";
@@ -850,13 +868,10 @@ const registrationAligned = ({
   // value of a caller-owned expression as an advisory.
   if (client.format === "dsh" && registration.toolCallTimeoutMs === undefined)
     return "stale";
-  // Legacy package runners and launchers of another installed REA package
-  // remain owned, but setup migrates them to the selected installation.
-  if (
-    commandFacts.package !== undefined ||
-    commandFacts.installation === "other"
-  )
-    return "stale";
+  // A pinned npm launcher is aligned when this setup mode would write it.
+  if (commandFacts.package !== undefined)
+    return preferredPackageRunner ? "aligned" : "stale";
+  if (commandFacts.installation === "other") return "stale";
   // Owning the script does not establish how its shebang interpreter resolves
   // in the client. Setup migrates these launchers without losing ownership.
   if (commandFacts.launch === "managed_shim")

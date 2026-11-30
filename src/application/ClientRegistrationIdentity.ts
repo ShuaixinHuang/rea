@@ -215,6 +215,22 @@ export const npxSetupRegistrationCommand = (
   ];
 };
 
+/** Setup and doctor agree on the preferred launcher for the invoking installation. */
+export const setupClientRegistrationCommand = (
+  entrypointPath: string | undefined,
+  environment: Readonly<NodeJS.ProcessEnv>,
+  platform: NodeJS.Platform,
+): readonly string[] => {
+  const direct = currentClientRegistrationCommand({
+    entrypointPath,
+    environment,
+    platform,
+  });
+  return direct.length > 0
+    ? direct
+    : npxSetupRegistrationCommand(entrypointPath, environment, platform);
+};
+
 const unwrapCmdCommand = (command: readonly string[]): readonly string[] => {
   const executable = command[0]?.toLowerCase();
   if (executable !== "cmd" && executable !== "cmd.exe") return command;

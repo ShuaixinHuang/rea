@@ -284,6 +284,45 @@ describe("client registration launcher identity", () => {
     ]);
   });
 
+  it("aligns the pinned setup launcher when doctor runs from the npm exec cache", async () => {
+    const home = await createTestTempDirectory("rea-npm-cache-status-");
+    await mkdir(join(home, ".codex"));
+    const windows = HOST_PLATFORM.platform === "win32";
+    const prefix = windows ? ["cmd.exe", "/d", "/c"] : [];
+    const command = [
+      ...prefix,
+      "npx",
+      "-y",
+      PRODUCT_IDENTITY.registrationPackageSpecifier,
+      "mcp",
+    ];
+    await writeFile(
+      join(home, ".codex", "config.toml"),
+      `[mcp_servers.rea]\ncommand = ${JSON.stringify(command[0])}\nargs = ${JSON.stringify(command.slice(1))}\nstartup_timeout_sec = 30\ntool_timeout_sec = 450\n`,
+    );
+    const entrypoint = join(
+      home,
+      "_npx",
+      "868bd53a26fabcde",
+      "node_modules",
+      "rea-agents",
+      "scripts",
+      "rea.mjs",
+    );
+    const registrations = (environment: NodeJS.ProcessEnv) =>
+      readClientRegistrationStatuses(home, entrypoint, {
+        platform: HOST_PLATFORM.platform,
+        environment,
+        selectedClientIds: ["codex"],
+      });
+    await expect(registrations({ npm_command: "exec" })).resolves.toMatchObject(
+      [{ command, command_identity: "owned", state: "aligned" }],
+    );
+    await expect(registrations({})).resolves.toMatchObject([
+      { command, command_identity: "owned", state: "stale" },
+    ]);
+  });
+
   it("preserves direct command identity as unknown when the current entrypoint is absent", async () => {
     const home = await createTestTempDirectory("rea-registration-unknown-");
     await mkdir(join(home, ".cursor"));

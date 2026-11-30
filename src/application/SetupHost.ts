@@ -15,9 +15,8 @@ import {
 } from "../resources/index.js";
 import { ConfigurationError } from "../domain/configurationErrors.js";
 import {
-  currentClientRegistrationCommand,
   defaultClientRegistrationBlocker,
-  npxSetupRegistrationCommand,
+  setupClientRegistrationCommand,
 } from "./ClientRegistrationIdentity.js";
 import {
   SUPPORTED_NODE_VERSION_PROSE,
@@ -84,19 +83,11 @@ const setupRegistration = (
   homeDirectory: string,
   environment: Readonly<NodeJS.ProcessEnv>,
 ): Pick<SetupHost, "registrationCommand" | "registrationCommandBlocker"> => {
-  const direct = currentClientRegistrationCommand({
-    platform,
-    entrypointPath: CURRENT_ENTRYPOINT_PATH,
+  const registrationCommand = setupClientRegistrationCommand(
+    CURRENT_ENTRYPOINT_PATH,
     environment,
-  });
-  const registrationCommand =
-    direct.length > 0
-      ? direct
-      : npxSetupRegistrationCommand(
-          CURRENT_ENTRYPOINT_PATH,
-          environment,
-          platform,
-        );
+    platform,
+  );
   const registrationCommandBlocker = defaultClientRegistrationBlocker(
     registrationCommand,
     platform,
