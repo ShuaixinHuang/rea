@@ -1,10 +1,13 @@
 import {
   currentClientRegistrationCommand,
   invokingPackageRunner,
+  inspectClientRegistrationCommand,
+  npxSetupRegistrationCommand,
   withoutPackageRunnerIdentity,
 } from "./application/ClientRegistrationIdentity.js";
 import { UpdateCommandRunner } from "./application/UpdateCommandRunner.js";
-import { join } from "node:path";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createTestTempDirectory } from "../tests/fixtures/temporaryDirectory.js";
@@ -288,6 +291,82 @@ it("passes only selected environment to updater subprocesses and drops npm invoc
   );
   expect(result).toEqual({ ok: true, value: '{"marker":"selected"}' });
 });
+
+it.each([
+  { platform: "linux", root: "/home/test/npm-cache", prefix: [] },
+  {
+    platform: "win32",
+    root: "C:/Users/Test/npm-cache",
+    prefix: ["cmd.exe", "/d", "/c"],
+  },
+] as const)(
+  "pins the npm cache setup launcher on $platform",
+  ({ platform, root, prefix }) => {
+    const entrypoint = `${root}/_npx/868bd53a26fabcde/node_modules/rea-agents/scripts/rea.mjs`;
+    const environment = {
+      npm_command: "exec",
+      npm_config_user_agent: "npm/11.19.1 node/v24.22.3",
+    };
+    const command = npxSetupRegistrationCommand(
+      entrypoint,
+      environment,
+      platform,
+    );
+    expect(command).toEqual([
+      ...prefix,
+      "npx",
+      "-y",
+      PRODUCT_IDENTITY.registrationPackageSpecifier,
+      "mcp",
+    ]);
+    expect(inspectClientRegistrationCommand(command, undefined)).toMatchObject({
+      identity: "owned",
+      launch: "package_runner",
+      package: { exactVersion: PRODUCT_IDENTITY.packageVersion },
+    });
+    expect(npxSetupRegistrationCommand(entrypoint, {}, platform)).toEqual([]);
+    expect(
+      npxSetupRegistrationCommand(
+        entrypoint,
+        { ...environment, npm_config_user_agent: "bun/1.4.2" },
+        platform,
+      ),
+    ).toEqual([]);
+    expect(
+      npxSetupRegistrationCommand(
+        `${root}/node_modules/rea-agents/scripts/rea.mjs`,
+        environment,
+        platform,
+      ),
+    ).toEqual([]);
+  },
+);
+
+it.runIf(process.platform !== "win32")(
+  "recognizes npm's cache-local bin symlink",
+  async () => {
+    const root = await createTestTempDirectory("rea-npx-cache-launcher-");
+    const modules = join(root, "_npx", "868bd53a26fabcde", "node_modules");
+    const script = join(modules, "rea-agents", "scripts", "rea.mjs");
+    const bin = join(modules, ".bin", "rea");
+    await mkdir(dirname(script), { recursive: true });
+    await mkdir(dirname(bin), { recursive: true });
+    await writeFile(script, "");
+    await symlink("../rea-agents/scripts/rea.mjs", bin);
+    expect(
+      npxSetupRegistrationCommand(
+        bin,
+        { npm_command: "exec" },
+        process.platform,
+      ),
+    ).toEqual([
+      "npx",
+      "-y",
+      PRODUCT_IDENTITY.registrationPackageSpecifier,
+      "mcp",
+    ]);
+  },
+);
 
 it.each([
   { userAgent: "npm/10.9.0 node/v24.11.0 win32 x64", runner: "npx" },

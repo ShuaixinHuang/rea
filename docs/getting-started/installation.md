@@ -42,9 +42,17 @@ attachment and configuration restoration across clients.
 
 ## Start setup
 
-Install Node.js from a durable location (or put a stable `node` alias on
-`PATH`), use a [writable npm prefix](#user-owned-npm-installation), install
-`rea-agents` globally, and run setup:
+With supported Node.js and npm available, run:
+
+```bash
+npx rea-agents setup
+```
+
+From the npm exec cache, setup registers a package-runner command pinned to
+the REA version running setup. The client needs `npx` on its PATH and npm
+may download that version again after its cache is cleared. For a direct
+launcher, install Node.js from a durable path, use a
+[writable npm prefix](#user-owned-npm-installation), and run:
 
 ```bash
 npm install --global rea-agents
@@ -2273,8 +2281,8 @@ For a client that supports Registry discovery, search for `io.github.morluto/rea
 and select the npm package. The published metadata launches the existing stdio
 server through `npx` with the `mcp` command.
 
-For supported clients, prefer `rea setup`: it records the absolute JavaScript
-runtime and entry script of the REA installation performing setup. Client starts
+When run from a durable installation, `rea setup` records the absolute
+JavaScript runtime and REA entry script. Client starts
 then use that installation directly, keeping the client's working directory
 without running npm or Bun package resolution there. Registry clients control
 their own package acquisition; Registry metadata cannot name local absolute paths.
@@ -2297,12 +2305,9 @@ Run current setup to migrate recognized older `npx`/`bunx` registrations, with
 backups, then restart the client. Unrelated or unidentified registrations remain
 untouched. Setup does not prewarm a separate package-runner command.
 
-If setup itself runs from a package-runner cache (`_npx`, `pnpm dlx`, or the
-Bunx execution cache) or an unaliased version-manager directory without a durable
-same-file alias on `PATH`, setup refuses to save those transient paths and writes
-no client registration command. Install Node.js and `rea-agents` globally from
-durable paths (or provide stable same-file aliases on `PATH`), then run `rea setup`
-to write the registration and migrate any legacy `npx`/`bunx` registration.
+Setup launched through npm exec from the `_npx` cache uses the pinned
+package-runner command shown in the plan. Setup launched from a `pnpm dlx`
+or Bunx cache still needs a durable REA installation or a supported alias.
 Doctor reports a saved registration of another durable installation as owned but
 stale, and setup refreshes it with a backup when its script still resolves to the
 CLI script named in an installed `node_modules/rea-agents/package.json`. A removed
@@ -2356,17 +2361,14 @@ the package request explicit:
 npm exec --yes --package=rea-agents@2.4.0 -- rea doctor --json
 ```
 
-For persistent MCP client registrations, install Node.js and REA from durable
-locations with a writable npm prefix (`npm install --global rea-agents` then
-`rea setup`, or an Aube shim / stable same-file `PATH` aliases outside cache and
-versioned directories). Running
-setup from a package-runner cache (`_npx`, `pnpm dlx`, or a Bunx execution cache) or
-from an unaliased `nvm`, `fnm`, Volta, `Homebrew Cellar`, `asdf`, `nodenv`,
-versioned `nvs`, `/nix/store`, numbered `mise/installs`, or numbered `/snap`
-location writes no client registration command. Setup with a durable global
-install also migrates recognized legacy `npx`/`bunx` registrations through the
-normal reviewed transaction. Windows registrations likewise require durable
-absolute runtime and script paths rather than cache or package-runner shims.
+For a persistent MCP client registration, use `npx rea-agents setup` with
+`npx` on the client's PATH, or install Node.js and REA from durable locations
+with a writable npm prefix (`npm install --global rea-agents` then
+`rea setup`). The direct path also supports an Aube shim or stable same-file
+PATH aliases outside cache and versioned directories. Setup refuses to
+persist transient runtime or script paths. A durable installation can
+migrate recognized package-runner registrations through the reviewed
+configuration transaction.
 
 REA supports Node.js 22.x (>=22.23.4), 24.x (>=24.22.1), and 26.12.1+. Node.js 23, 25, earlier 26.x releases, and prereleases are unsupported. It uses the npm already paired with that runtime and never upgrades Node.js, npm, or Homebrew.
 

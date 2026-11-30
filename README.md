@@ -25,7 +25,7 @@
 
 [Quick start](#quick-start) · [Showcases](#showcases) · [How REA works](#how-rea-works) · [What you can analyze](#what-you-can-analyze) · [Build RL environments](#build-rl-environments) · [FAQ](#faq) · [Documentation](#documentation)
 
-<a href="docs/getting-started/installation.md#user-owned-npm-installation"><code>npm install --global rea-agents</code></a> · <code>rea setup</code>
+<a href="docs/getting-started/installation.md#start-setup"><code>npx rea-agents setup</code></a>
 
 </div>
 
@@ -84,19 +84,17 @@ instructions by operating system, agent, and analysis provider.
 
 ### Connect your agent (MCP)
 
-With [Node.js and npm](docs/reference/supported-targets.md) installed, run these
-commands from a trusted directory outside the project you plan to analyze.
-
-Client setup needs Node.js and REA paths that remain available after updates,
-plus a writable npm prefix. For system Node.js, `nvm`, `fnm`, or another version
-manager, follow the
-[installation guide](docs/getting-started/installation.md#package-runners-and-global-installation)
-before these commands.
+With [Node.js and npm](docs/reference/supported-targets.md) installed, run this
+from a trusted directory outside the project you plan to analyze.
 
 ```bash
-npm install --global rea-agents
-rea setup
+npx rea-agents setup
 ```
+
+The npm-cache setup registers the selected REA version through `npx`. The
+agent must be able to find `npx` on its PATH. For a direct launcher, use
+`npm install --global rea-agents` and then `rea setup` from a durable
+installation with a writable npm prefix.
 
 Choose your agent, review and approve the setup plan, then restart your agent.
 Setup backs up existing configuration and adds REA's MCP connection and

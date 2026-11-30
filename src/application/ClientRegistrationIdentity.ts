@@ -176,6 +176,45 @@ export const currentClientRegistrationCommand = (
     : [runtime, script, "mcp"];
 };
 
+/** Select a pinned launcher when setup is running from npm's own exec cache. */
+export const npxSetupRegistrationCommand = (
+  entrypoint: string | undefined,
+  environment: Readonly<NodeJS.ProcessEnv>,
+  platform: NodeJS.Platform,
+): readonly string[] => {
+  if (
+    entrypoint === undefined ||
+    invokingPackageRunner(environment, platform) !== "npx"
+  )
+    return [];
+  const same = segmentEquals(platform);
+  const fromNpxCache = (path: string): boolean => {
+    const segments = normalizedPathSegments(path, platform);
+    return segments.some(
+      (segment, index) =>
+        same(segment, "_npx") &&
+        /^[a-f0-9]{16}$/iu.test(segments[index + 1] ?? "") &&
+        same(segments[index + 2] ?? "", "node_modules") &&
+        same(segments[index + 3] ?? "", PRODUCT_IDENTITY.packageName),
+    );
+  };
+  if (!fromNpxCache(entrypoint)) {
+    // npm on POSIX invokes the package through its node_modules/.bin symlink.
+    try {
+      if (!fromNpxCache(realpathSync.native(entrypoint))) return [];
+    } catch {
+      return [];
+    }
+  }
+  return [
+    ...(platform === "win32" ? ["cmd.exe", "/d", "/c"] : []),
+    "npx",
+    "-y",
+    PRODUCT_IDENTITY.registrationPackageSpecifier,
+    "mcp",
+  ];
+};
+
 const unwrapCmdCommand = (command: readonly string[]): readonly string[] => {
   const executable = command[0]?.toLowerCase();
   if (executable !== "cmd" && executable !== "cmd.exe") return command;
