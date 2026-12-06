@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  chromiumPakEntryMetadataSchema,
+  chromiumPakMetadataSchema,
+} from "./formatMetadata/chromiumPakMetadata.js";
 import { arEntryMetadataSchema, arMetadataSchema } from "./arFormat.js";
 import {
   dotnetAssemblyMetadataSchema,
@@ -217,6 +221,8 @@ export const artifactFormatMetadataSchema = z.discriminatedUnion("kind", [
   n64RomEntryMetadataSchema,
   psxExeMetadataSchema,
   psxExeEntryMetadataSchema,
+  chromiumPakMetadataSchema,
+  chromiumPakEntryMetadataSchema,
 ]);
 export type ArtifactFormatMetadata = z.infer<
   typeof artifactFormatMetadataSchema
@@ -459,6 +465,9 @@ const declarationsByKind: {
     "Its header facts come from the executable's own bytes, which content comparison covers.",
   "psx-exe-entry":
     "role repeats the member path and load_address is in the header bytes; content comparison covers its bytes.",
+  "chromium-pak":
+    "Header counts and encoding come from the pack's own bytes, which content comparison covers.",
+  "chromium-pak-resource": declaredFields("alias_of"),
   /**
    * CPU load and entry addresses and overlay RAM and initialization facts.
    * The role restates the path, and the file and overlay IDs describe layout.
