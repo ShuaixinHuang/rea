@@ -196,6 +196,25 @@ it("accepts event PR/head evidence for merge-SHA runs and refuses ambiguous bran
     kind: "match",
     basis: "event_unique_head_ref_and_repository_id",
   });
+  for (const association of [partial, exact]) {
+    for (const id of ["0x47", null, 0, "011"]) {
+      const malformed = { ...association, base: { repo: { id } } };
+      expect(matchSingleHead(run({ pull_requests: [malformed] })).kind).toBe(
+        "ambiguous",
+      );
+    }
+    const invalidHead = {
+      ...association,
+      head: { ...association.head, repo: { id: 0 } },
+    };
+    expect(matchSingleHead(run({ pull_requests: [invalidHead] })).kind).toBe(
+      "ambiguous",
+    );
+    const canonical = { ...association, base: { repo: { id: "11" } } };
+    expect(matchSingleHead(run({ pull_requests: [canonical] })).kind).toBe(
+      "match",
+    );
+  }
   for (const base of [
     { ...partial.base, ref: "other-base" },
     { ...partial.base, repo: { id: 999 } },

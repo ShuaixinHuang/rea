@@ -526,8 +526,17 @@ function matchExplicitPullAssociation(run, pull) {
   )
     return "other";
   const sha = association.head?.sha;
+  if (
+    typeof sha === "string" &&
+    (!isSha(sha) || sha.toLowerCase() !== pull.head.sha)
+  )
+    return "other";
+  if (
+    (association.head?.repo?.id !== undefined && headRepositoryId === null) ||
+    (association.base?.repo?.id !== undefined && baseRepositoryId === null)
+  )
+    return "ambiguous";
   if (typeof sha !== "string") return "absent";
-  if (!isSha(sha) || sha.toLowerCase() !== pull.head.sha) return "other";
   const runHeadRepositoryId = positiveInteger(run.head_repository?.id);
   if (headRepositoryId === null || runHeadRepositoryId === null)
     return "ambiguous";
