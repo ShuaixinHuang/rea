@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { createPackageWithOptions } from "@electron/asar";
 import { describe, expect, it } from "vitest";
 
+import { evtxLog } from "../../../fixtures/evtxLog.js";
 import { hermesBytecodeFixture } from "../../../fixtures/hermesBytecode.js";
+import { javaClassFile } from "../../../fixtures/javaClassFile.js";
+import { createSqliteDatabaseFixture } from "../../../fixtures/sqlite/database.js";
+import { pythonPycFixture } from "../../../../src/python/PythonPyc.fixture.js";
 import { createTestTempDirectory } from "../../../fixtures/temporaryDirectory.js";
 import { writeFixtureFiles } from "../../../support/workspace/writeFixtureFiles.js";
 import { createDirectAnalysis } from "../../../../src/composition/directAnalysis.js";
@@ -29,7 +33,7 @@ const MACH_O_STATIC_READERS = [
   "audit_release_exposure",
 ];
 
-const nextProbes = async (path: string) => {
+const inspectDirectory = async (path: string) => {
   const evidence = parseEvidence(
     await runProviderAnalysis(path, "inspect_artifact", {}).then(
       projectCliAnalysisResult,
@@ -42,13 +46,68 @@ const nextProbes = async (path: string) => {
   expect(
     inspection.unexplored_branches.map(({ next_probe }) => next_probe),
   ).toEqual(inspection.next_probes);
-  return inspection.next_probes;
+  return inspection;
 };
+
+const nextProbes = async (path: string) =>
+  (await inspectDirectory(path)).next_probes;
 
 const probeOperations = async (path: string): Promise<string[]> =>
   (await nextProbes(path)).map(({ operation }) => operation);
 
 describe("directory inspection probes", () => {
+  it("proposes the existing static readers for observed directory members", async () => {
+    const root = await createTestTempDirectory("rea-artifact-static-members-");
+    await writeFixtureFiles(root, {
+      "Hello.class": javaClassFile(),
+      "copy.class": javaClassFile(),
+      "events.evtx": evtxLog(1),
+      "module.pyc": pythonPycFixture("py311", { magic: 3495 }),
+      "ordinary.txt": "ordinary text\n",
+    });
+    const database = createSqliteDatabaseFixture(root);
+    database.close();
+
+    const inspection = await inspectDirectory(root);
+    expect(
+      inspection.substeps[0]?.evidence.normalized_result.occurrences,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          logical_path: "Hello.class",
+          artifact_format: "jvm-class",
+        }),
+        expect.objectContaining({
+          logical_path: "copy.class",
+          artifact_format: "jvm-class",
+        }),
+        expect.objectContaining({
+          logical_path: "selected.db",
+          artifact_format: "sqlite",
+        }),
+        expect.objectContaining({
+          logical_path: "events.evtx",
+          artifact_format: "evtx",
+        }),
+        expect.objectContaining({
+          logical_path: "module.pyc",
+          artifact_format: "python-pyc",
+        }),
+      ]),
+    );
+    expect(
+      inspection.next_probes.map(({ operation, authority }) => ({
+        operation,
+        authority,
+      })),
+    ).toEqual([
+      { operation: "inspect_jvm_members", authority: "artifact-bytes" },
+      { operation: "inspect_sqlite_database", authority: "artifact-bytes" },
+      { operation: "inspect_evtx_archive", authority: "artifact-bytes" },
+      { operation: "inspect_python_pyc", authority: "artifact-bytes" },
+    ]);
+  });
+
   it("proposes native and plist probes for an application bundle without JavaScript", async () => {
     const root = await createTestTempDirectory("rea-artifact-bundle-");
     const bundle = join(root, "Fixture.app");
