@@ -285,6 +285,21 @@ class AgentPublishingChecks(unittest.TestCase):
                 rendered = BeautifulSoup(MarkdownIt().render(content), "html.parser")
                 self.assertEqual([code.text for code in rendered.select("p code")], ["long_name", "Ctrl+C"])
 
+    def test_empty_anchor_spans_do_not_inject_backticks_into_copied_identifiers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            page = site / "guides/demo/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text('<head></head><main><section class="article-section" id="demo"><h2>Guide</h2>'
+                            '<p><code>file</code><span id="suffix"></span><code>.txt</code></p>'
+                            '<p><code>read</code><span> or </span><code>write</code></p></section></main>')
+            prepare_markdown(site)
+            payload = BeautifulSoup(page.read_text(), "html.parser").find(id="section-markdown")
+            for content in (page.with_suffix(".md").read_text(), json.loads(payload.string)["demo"]):
+                rendered = BeautifulSoup(MarkdownIt().render(content), "html.parser")
+                self.assertEqual([p.text for p in rendered.select("p")][:2], ["file.txt", "read or write"])
+            self.assertIn('<span id="suffix"></span>', page.read_text())
+
     def test_adjacent_code_spans_in_download_and_section_copy(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
