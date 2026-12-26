@@ -376,6 +376,46 @@ describe("draftTaskFiles generated record ids", () => {
   });
 });
 
+it.each([
+  ["json", 96],
+  ["json", 110],
+  ["zip", 0],
+] as const)(
+  "keeps regenerated references out of %s checks with %i metadata entries",
+  (format, count) => {
+    const archive = format === "zip";
+    const file = archive ? "Documents/state.zip" : FILE;
+    const seed = archive
+      ? { entries: [], entry_count: 0, truncated: false }
+      : { links: [], nodes: [] };
+    const state = (uid: string, title = "Meeting") => {
+      const document = {
+        links: [uid],
+        title,
+        ...(!archive && {
+          metadata: Array.from({ length: count }, () => "2026-01-01T16:00"),
+        }),
+        nodes: [{ name: "Note", uid }],
+      };
+      return archive ? jsonStateArchive(document) : document;
+    };
+    const { suggested, notes } = draftFile(file, format, seed, state(GUNS[0]));
+    const accepts = (view: JsonValue) =>
+      passingChecks(file, view, suggested, format).every(Boolean);
+    expect(accepts(state(SPQR[0]))).toBe(true);
+    expect(accepts(state(SPQR[0], "Wrong"))).toBe(false);
+    expect(accepts(seed)).toBe(false);
+    expect(notes).toContainEqual(
+      expect.objectContaining({
+        code: "generated_reference",
+        pointers: [
+          archive ? "/entries/[name=state.json]/view/links/0" : "/links/0",
+        ],
+      }),
+    );
+  },
+);
+
 describe("draftTaskFiles generated record ids in archives", () => {
   it("omits a generated record id in JSON inside an archive while keeping its account reference", () => {
     const selected = "550e8400-e29b-41d4-a716-446655440001";
