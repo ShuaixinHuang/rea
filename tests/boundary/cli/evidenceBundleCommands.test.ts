@@ -76,6 +76,43 @@ const revisionBundle = () => {
 };
 
 cliTest(
+  "exports continuation and final offsets with delimited Evidence summaries",
+  async ({ cli }) => {
+    const root = await createTestTempDirectory("rea-delimited-summary-");
+    const path = join(root, "bundle.json");
+    const bundle = revisionBundle();
+    await writeFile(path, JSON.stringify(bundle));
+
+    for (const [format, offset, next_offset] of [
+      ["csv", 0, 1],
+      ["tsv", 1, null],
+    ] as const) {
+      const result = await cli.run({
+        arguments: [
+          "inspect-evidence-bundle",
+          JSON.stringify({ path, detail: "summary", offset, limit: 1 }),
+          "--format",
+          format,
+          "--filter-output",
+          "records",
+          "--columns",
+          "evidence_id",
+        ],
+      });
+      expect(result.exitCode).toBe(0);
+      const [metadata, ...rows] = result.stdout.trimEnd().split(/\r?\n/u);
+      expect(
+        JSON.parse(metadata!.slice("# rea-delimited-v1 ".length)).pagination,
+      ).toEqual({ offset, limit: 1, next_offset, matching_records: 2 });
+      expect(rows).toEqual([
+        "evidence_id",
+        bundle.records[offset]!.evidence_id,
+      ]);
+    }
+  },
+);
+
+cliTest(
   "validates a selected analysis snapshot and counts its historical records",
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-snapshot-evidence-cli-");
