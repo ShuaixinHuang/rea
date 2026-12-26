@@ -38,7 +38,7 @@ const tableViews = (version: Version) => {
 const rowWhere = (
   table: TableView,
   row: readonly JsonValue[],
-  keep: (column: string) => boolean,
+  keep: (column: string, value: JsonValue) => boolean,
   order?: readonly number[],
 ): Record<string, JsonValue> =>
   Object.fromEntries(
@@ -46,7 +46,9 @@ const rowWhere = (
       const index = order?.[position] ?? position;
       const column = table.columns[index]!;
       const value = row[index] ?? null;
-      return keep(column) && !isTimestamp(value) ? [[column, value]] : [];
+      return keep(column, value) && !isTimestamp(value)
+        ? [[column, value]]
+        : [];
     }),
   );
 
@@ -56,6 +58,23 @@ const columnPositions = (columns: readonly string[]) => {
   for (const [index, column] of columns.entries())
     if (!positions.has(column)) positions.set(column, index);
   return positions;
+};
+
+const priorColumnValues = (
+  table: TableView,
+  positions: ReadonlyMap<string, number>,
+) => {
+  const byColumn = new Map<string, Set<string>>();
+  return (column: string, value: JsonValue) => {
+    const index = positions.get(column);
+    if (index === undefined) return false;
+    let values = byColumn.get(column);
+    if (values === undefined) {
+      values = new Set(table.rows.map((row) => JSON.stringify(row[index])));
+      byColumn.set(column, values);
+    }
+    return values.has(JSON.stringify(value));
+  };
 };
 
 const indexRows = (table: TableView, order?: readonly number[]) => {
@@ -188,6 +207,7 @@ export const rowSuggestions = (
     const priorPositions = columnPositions(old.columns);
     const currentKeys = new Set(table.key);
     const priorKeys = new Set(old.key);
+    const seenBefore = priorColumnValues(old, priorPositions);
     const insertedConditions = new Set<string>();
     for (const [id, row] of newRows.keyed) {
       if (suggestions.length >= limit) return suggestions;
@@ -196,7 +216,11 @@ export const rowSuggestions = (
         const where = rowWhere(
           table,
           row,
-          (column) => !currentKeys.has(column),
+          (column, value) =>
+            !currentKeys.has(column) ||
+            (currentKeys.size > 1 &&
+              priorKeys.has(column) &&
+              seenBefore(column, value)),
         );
         if (Object.keys(where).length === 0) continue;
         const key = JSON.stringify(where);
