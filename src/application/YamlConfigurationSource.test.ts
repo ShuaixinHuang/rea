@@ -40,8 +40,23 @@ describe.each([
         "prompt: >- # personal\n  Example:\n    print(42)\n    \n  Explain the output.\n",
       prompt: "Example:\n  print(42)\n  \nExplain the output.",
     },
+    {
+      style: "commented empty literal",
+      source: "prompt: |- # personal\n",
+      prompt: "",
+    },
+    {
+      style: "commented empty folded",
+      source: "prompt: > # personal\n",
+      prompt: "",
+    },
+    {
+      style: "explicitly indented",
+      source: "prompt: |2- # personal\n    \t\n",
+      prompt: "  \t",
+    },
   ])(
-    "keeps whitespace in a $style prompt through setup and removal",
+    "preserves $style prompt text through setup and removal",
     ({ source, prompt }) => {
       const path = [section, "rea"];
       const other = "summary: >-\n  Other prompt\n";
